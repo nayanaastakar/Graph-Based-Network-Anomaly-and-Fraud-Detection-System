@@ -1,0 +1,6 @@
+* linguist-detectable=true
+build/** linguist-vendored
+dist_test/** linguist-vendored
+public/** linguist-vendored
+*.json linguist-detectable=false
+*.md linguist-documentation
