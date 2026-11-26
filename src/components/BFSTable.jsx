@@ -1,23 +1,15 @@
 import React from 'react';
-import { BFSStep } from '../types/algorithms';
-
-interface BFSTableProps {
-  steps: BFSStep[];
-  currentStepIndex?: number;
-}
-
-export const BFSTable: React.FC<BFSTableProps> = ({ steps, currentStepIndex = 0 }) => {
+export const BFSTable = ({
+  steps,
+  currentStepIndex = 0
+}) => {
   if (steps.length === 0) {
-    return (
-      <div className="bg-slate-900 border border-slate-700/80 rounded-xl p-4 text-center">
+    return <div className="bg-slate-900 border border-slate-700/80 rounded-xl p-4 text-center">
         <h4 className="text-xs font-bold text-emerald-400 mb-1">BFS Step Table</h4>
         <div className="text-slate-500 text-xs">Run BFS to inspect level-by-level queue operations.</div>
-      </div>
-    );
+      </div>;
   }
-
-  return (
-    <div className="bg-slate-900 border border-slate-700/80 rounded-xl p-3 shadow-md space-y-2">
+  return <div className="bg-slate-900 border border-slate-700/80 rounded-xl p-3 shadow-md space-y-2">
       <div className="flex items-center justify-between">
         <h4 className="text-xs font-bold text-emerald-400">BFS Step-by-Step Execution Table</h4>
         <span className="text-[10px] text-slate-400 font-mono">
@@ -38,36 +30,19 @@ export const BFSTable: React.FC<BFSTableProps> = ({ steps, currentStepIndex = 0 
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-800 font-mono text-[11px]">
-            {steps.map((st, idx) => (
-              <tr
-                key={st.step}
-                className={`transition-colors ${
-                  idx === currentStepIndex
-                    ? 'bg-blue-950/70 border-l-4 border-blue-500 font-semibold'
-                    : idx % 2 === 0
-                    ? 'bg-slate-900/40'
-                    : 'bg-slate-900/80'
-                }`}
-              >
+            {steps.map((st, idx) => <tr key={st.step} className={`transition-colors ${idx === currentStepIndex ? 'bg-blue-950/70 border-l-4 border-blue-500 font-semibold' : idx % 2 === 0 ? 'bg-slate-900/40' : 'bg-slate-900/80'}`}>
                 <td className="py-1 px-2 text-slate-400">{st.step}</td>
                 <td className="py-1 px-2 text-amber-400">{st.level}</td>
                 <td className="py-1 px-2 text-cyan-300 font-bold">{st.currentNode || '—'}</td>
                 <td className="py-1 px-2">
-                  {st.queue.length === 0 ? (
-                    <span className="text-slate-600 font-sans italic">[]</span>
-                  ) : (
-                    <span className="text-blue-300 font-bold">[{st.queue.join(', ')}]</span>
-                  )}
+                  {st.queue.length === 0 ? <span className="text-slate-600 font-sans italic">[]</span> : <span className="text-blue-300 font-bold">[{st.queue.join(', ')}]</span>}
                 </td>
                 <td className="py-1 px-2 text-emerald-400">[{st.visited.join(', ')}]</td>
                 <td className="py-1 px-2 font-sans text-slate-300 text-[10px]">{st.description}</td>
-              </tr>
-            ))}
+              </tr>)}
           </tbody>
         </table>
       </div>
-    </div>
-  );
+    </div>;
 };
-
 export default BFSTable;

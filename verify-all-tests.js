@@ -19,13 +19,16 @@ function assert(condition, message) {
   }
 }
 
-// Compile TypeScript modules for testing
-const tscPath = path.join(__dirname, 'node_modules', 'typescript', 'bin', 'tsc');
-console.log('Compiling TypeScript modules for test execution...');
-execSync(`node "${tscPath}" --target ES2020 --module commonjs --outDir ./dist_test ./src/utils/algorithms.ts ./src/types/algorithms.ts`, {
-  cwd: __dirname,
-  stdio: 'inherit'
+// Run regression tests directly on JavaScript modules
+const babel = require('./node_modules/@babel/core');
+const esmCode = fs.readFileSync('src/utils/algorithms.js', 'utf8');
+const cjs = babel.transformSync(esmCode, {
+  plugins: ['./node_modules/@babel/plugin-transform-modules-commonjs']
 });
+if (!fs.existsSync('dist_test/utils')) {
+  fs.mkdirSync('dist_test/utils', { recursive: true });
+}
+fs.writeFileSync('dist_test/utils/algorithms.js', cjs.code, 'utf8');
 
 const {
   MaxHeap,

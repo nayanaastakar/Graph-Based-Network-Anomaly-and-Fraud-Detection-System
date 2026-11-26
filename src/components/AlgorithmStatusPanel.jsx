@@ -1,38 +1,6 @@
 import React from 'react';
-import { AlgorithmStatus, SCC, AnomalyPattern, LogEntry } from '../types/algorithms';
 import { RISK_THRESHOLDS } from '../utils/algorithms';
-
-interface AlgorithmStatusPanelProps {
-  kosarajuStatus: AlgorithmStatus;
-  bfsStatus: AlgorithmStatus;
-  dfsStatus: AlgorithmStatus;
-  anomalyStatus: AlgorithmStatus;
-  combinedStatus: AlgorithmStatus;
-  sccs: SCC[];
-  anomalies: AnomalyPattern[];
-  bfsStats: {
-    startNode: string | null;
-    traversalOrder: string[];
-    levelsVisited: number;
-    totalNodesVisited: number;
-  };
-  dfsStats: {
-    startNode: string | null;
-    traversalOrder: string[];
-    totalNodesVisited: number;
-  };
-  dataStructuresStatus: {
-    adjacencyList: { count: number; active: boolean };
-    stack: { count: number; active: boolean };
-    queue: { count: number; active: boolean };
-    riskScores: { count: number; active: boolean };
-    maxHeap: { count: number; active: boolean };
-  };
-  logs: LogEntry[];
-  onClearLogs: () => void;
-}
-
-export const AlgorithmStatusPanel: React.FC<AlgorithmStatusPanelProps> = ({
+export const AlgorithmStatusPanel = ({
   kosarajuStatus,
   bfsStatus,
   dfsStatus,
@@ -45,10 +13,9 @@ export const AlgorithmStatusPanel: React.FC<AlgorithmStatusPanelProps> = ({
   logs,
   onClearLogs
 }) => {
-  const fraudRings = sccs.filter((s) => s.nodes.length >= 2);
-  const scannerAnomalies = anomalies.filter((a) => a.category === 'Scanner' || !a.category);
-
-  const renderStatusPill = (status: AlgorithmStatus) => {
+  const fraudRings = sccs.filter(s => s.nodes.length >= 2);
+  const scannerAnomalies = anomalies.filter(a => a.category === 'Scanner' || !a.category);
+  const renderStatusPill = status => {
     switch (status) {
       case 'Running':
         return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-900/80 text-blue-300 border border-blue-500 animate-pulse">Running</span>;
@@ -64,9 +31,7 @@ export const AlgorithmStatusPanel: React.FC<AlgorithmStatusPanelProps> = ({
         return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-800 text-slate-400 border border-slate-700">Not Started</span>;
     }
   };
-
-  return (
-    <div className="space-y-4">
+  return <div className="space-y-4">
       {/* Risk Thresholds Reference Card */}
       <div className="bg-slate-900/90 border border-slate-700/80 rounded-xl p-3 text-xs space-y-1">
         <div className="flex items-center justify-between font-bold text-slate-200">
@@ -135,7 +100,7 @@ export const AlgorithmStatusPanel: React.FC<AlgorithmStatusPanelProps> = ({
           </div>
           <div className="text-[11px] text-slate-400 space-y-0.5">
             <div>Structural Scanner Signals: <strong className="text-amber-300 font-mono">{scannerAnomalies.length}</strong></div>
-            <div>High Severity: <strong className="text-red-400 font-mono">{scannerAnomalies.filter((a) => a.severity === 'high').length}</strong></div>
+            <div>High Severity: <strong className="text-red-400 font-mono">{scannerAnomalies.filter(a => a.severity === 'high').length}</strong></div>
           </div>
         </div>
       </div>
@@ -149,22 +114,17 @@ export const AlgorithmStatusPanel: React.FC<AlgorithmStatusPanelProps> = ({
           <span className="text-[10px] text-slate-400 font-normal">Identified by Kosaraju SCC</span>
         </h4>
 
-        {fraudRings.length === 0 ? (
-          <div className="text-slate-500 text-xs italic p-2 bg-slate-950/60 rounded border border-slate-800 text-center">
-            {kosarajuStatus === 'Completed'
-              ? 'No multi-account circular fraud rings detected in current graph topology.'
-              : 'Execute Kosaraju\'s SCC or Combined Analysis to identify directed circular transaction loops.'}
-          </div>
-        ) : (
-          <div className="space-y-2 max-h-48 overflow-y-auto">
-            {fraudRings.map((ring, idx) => (
-              <div
-                key={ring.id}
-                className="p-2.5 rounded-lg border text-xs space-y-1 bg-red-950/30 border-red-700/70"
-              >
+        {fraudRings.length === 0 ? <div className="text-slate-500 text-xs italic p-2 bg-slate-950/60 rounded border border-slate-800 text-center">
+            {kosarajuStatus === 'Completed' ? 'No multi-account circular fraud rings detected in current graph topology.' : 'Execute Kosaraju\'s SCC or Combined Analysis to identify directed circular transaction loops.'}
+          </div> : <div className="space-y-2 max-h-48 overflow-y-auto">
+            {fraudRings.map((ring, idx) => <div key={ring.id} className="p-2.5 rounded-lg border text-xs space-y-1 bg-red-950/30 border-red-700/70">
                 <div className="flex items-center justify-between font-bold">
-                  <span className="flex items-center gap-1.5" style={{ color: ring.color }}>
-                    <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: ring.color }}></span>
+                  <span className="flex items-center gap-1.5" style={{
+              color: ring.color
+            }}>
+                    <span className="w-2.5 h-2.5 rounded-full" style={{
+                backgroundColor: ring.color
+              }}></span>
                     Fraud Ring #{idx + 1} ({ring.nodes.length} Accounts)
                   </span>
                   <span className="text-red-300 font-mono text-[11px] bg-red-900/50 px-1.5 py-0.5 rounded border border-red-600">
@@ -185,10 +145,8 @@ export const AlgorithmStatusPanel: React.FC<AlgorithmStatusPanelProps> = ({
                   </span>
                   <span className="text-slate-400 italic">Circular Layering Loop</span>
                 </div>
-              </div>
-            ))}
-          </div>
-        )}
+              </div>)}
+          </div>}
       </div>
 
       {/* Flagged Network Anomalies (Structural Scanner) */}
@@ -200,41 +158,20 @@ export const AlgorithmStatusPanel: React.FC<AlgorithmStatusPanelProps> = ({
           <span className="text-[10px] text-slate-400 font-normal">Identified by Heuristic Scanner</span>
         </h4>
 
-        {scannerAnomalies.length === 0 ? (
-          <div className="text-slate-500 text-xs italic p-2 bg-slate-950/60 rounded border border-slate-800 text-center">
-            {anomalyStatus === 'Completed'
-              ? 'No anomalous hub patterns or threshold breaches detected.'
-              : 'Run "Scan Anomalies" to inspect disbursement hubs, concentration funnels, and high-value single transfers.'}
-          </div>
-        ) : (
-          <div className="space-y-2 max-h-48 overflow-y-auto">
-            {scannerAnomalies.map((pattern) => (
-              <div
-                key={pattern.id}
-                className={`p-2.5 rounded-lg border text-xs space-y-1 ${
-                  pattern.severity === 'high'
-                    ? 'bg-red-950/30 border-red-700/60'
-                    : 'bg-amber-950/30 border-amber-700/60'
-                }`}
-              >
+        {scannerAnomalies.length === 0 ? <div className="text-slate-500 text-xs italic p-2 bg-slate-950/60 rounded border border-slate-800 text-center">
+            {anomalyStatus === 'Completed' ? 'No anomalous hub patterns or threshold breaches detected.' : 'Run "Scan Anomalies" to inspect disbursement hubs, concentration funnels, and high-value single transfers.'}
+          </div> : <div className="space-y-2 max-h-48 overflow-y-auto">
+            {scannerAnomalies.map(pattern => <div key={pattern.id} className={`p-2.5 rounded-lg border text-xs space-y-1 ${pattern.severity === 'high' ? 'bg-red-950/30 border-red-700/60' : 'bg-amber-950/30 border-amber-700/60'}`}>
                 <div className="flex items-center justify-between font-bold">
                   <span className="text-slate-200">{pattern.type}</span>
-                  <span
-                    className={`px-1.5 py-0.5 rounded text-[10px] font-bold uppercase ${
-                      pattern.severity === 'high'
-                        ? 'bg-red-900 text-red-200 border border-red-600'
-                        : 'bg-amber-900 text-amber-200 border border-amber-600'
-                    }`}
-                  >
+                  <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold uppercase ${pattern.severity === 'high' ? 'bg-red-900 text-red-200 border border-red-600' : 'bg-amber-900 text-amber-200 border border-amber-600'}`}>
                     {pattern.severity} Priority
                   </span>
                 </div>
                 <div className="text-slate-300 text-[11px]">{pattern.description}</div>
                 <div className="text-[10px] text-cyan-400 font-semibold">{pattern.riskSignal}</div>
-              </div>
-            ))}
-          </div>
-        )}
+              </div>)}
+          </div>}
       </div>
 
       {/* Data Structure Implementation & Runtime Health */}
@@ -243,39 +180,32 @@ export const AlgorithmStatusPanel: React.FC<AlgorithmStatusPanelProps> = ({
           Data Structure Implementation & Runtime Health
         </h4>
         <div className="space-y-1.5 text-xs">
-          {[
-            {
-              name: 'Adjacency List',
-              impl: 'Directed Map<V, E[]>',
-              status: `${dataStructuresStatus.adjacencyList.count} Vertices loaded`,
-              active: dataStructuresStatus.adjacencyList.active
-            },
-            {
-              name: 'Stack (LIFO)',
-              impl: 'Array Stack for DFS & Kosaraju',
-              status: `${dataStructuresStatus.stack.count} elements on stack`,
-              active: dataStructuresStatus.stack.active
-            },
-            {
-              name: 'Queue (FIFO)',
-              impl: 'Queue for BFS exploration',
-              status: `${dataStructuresStatus.queue.count} elements enqueued`,
-              active: dataStructuresStatus.queue.active
-            },
-            {
-              name: 'Risk Score Storage',
-              impl: 'Hash Map<NodeId, Score>',
-              status: `${dataStructuresStatus.riskScores.count} Account risk profiles calculated`,
-              active: dataStructuresStatus.riskScores.active
-            },
-            {
-              name: 'Max-Heap Priority Queue',
-              impl: 'Binary Max-Heap',
-              status: `${dataStructuresStatus.maxHeap.count} Accounts ranked by risk score`,
-              active: dataStructuresStatus.maxHeap.active
-            }
-          ].map((ds, idx) => (
-            <div key={idx} className="flex items-center justify-between p-1.5 rounded bg-slate-950/60 border border-slate-800">
+          {[{
+          name: 'Adjacency List',
+          impl: 'Directed Map<V, E[]>',
+          status: `${dataStructuresStatus.adjacencyList.count} Vertices loaded`,
+          active: dataStructuresStatus.adjacencyList.active
+        }, {
+          name: 'Stack (LIFO)',
+          impl: 'Array Stack for DFS & Kosaraju',
+          status: `${dataStructuresStatus.stack.count} elements on stack`,
+          active: dataStructuresStatus.stack.active
+        }, {
+          name: 'Queue (FIFO)',
+          impl: 'Queue for BFS exploration',
+          status: `${dataStructuresStatus.queue.count} elements enqueued`,
+          active: dataStructuresStatus.queue.active
+        }, {
+          name: 'Risk Score Storage',
+          impl: 'Hash Map<NodeId, Score>',
+          status: `${dataStructuresStatus.riskScores.count} Account risk profiles calculated`,
+          active: dataStructuresStatus.riskScores.active
+        }, {
+          name: 'Max-Heap Priority Queue',
+          impl: 'Binary Max-Heap',
+          status: `${dataStructuresStatus.maxHeap.count} Accounts ranked by risk score`,
+          active: dataStructuresStatus.maxHeap.active
+        }].map((ds, idx) => <div key={idx} className="flex items-center justify-between p-1.5 rounded bg-slate-950/60 border border-slate-800">
               <div>
                 <span className="font-semibold text-slate-200 text-xs">{ds.name}:</span>{' '}
                 <span className="text-[11px] text-slate-400 font-mono">{ds.impl}</span>
@@ -285,8 +215,7 @@ export const AlgorithmStatusPanel: React.FC<AlgorithmStatusPanelProps> = ({
                 <span className="text-slate-500">•</span>
                 <span className="text-[11px] text-slate-300 font-mono">{ds.status}</span>
               </div>
-            </div>
-          ))}
+            </div>)}
         </div>
       </div>
 
@@ -297,47 +226,22 @@ export const AlgorithmStatusPanel: React.FC<AlgorithmStatusPanelProps> = ({
             <span className="text-emerald-400 font-mono">&gt;_</span>
             Algorithmic Execution Logs ({logs.length})
           </div>
-          {logs.length > 0 && (
-            <button
-              onClick={onClearLogs}
-              className="text-[10px] text-slate-400 hover:text-white px-1.5 py-0.5 rounded bg-slate-800"
-            >
+          {logs.length > 0 && <button onClick={onClearLogs} className="text-[10px] text-slate-400 hover:text-white px-1.5 py-0.5 rounded bg-slate-800">
               Clear Logs
-            </button>
-          )}
+            </button>}
         </div>
 
         <div className="max-h-40 overflow-y-auto space-y-1 font-mono text-[11px] p-2 bg-black/60 rounded border border-slate-900 scrollbar-thin scrollbar-thumb-slate-800">
-          {logs.length === 0 ? (
-            <div className="text-slate-600 italic">No execution logs. Trigger any algorithm to view real-time runtime traces.</div>
-          ) : (
-            logs.map((log) => (
-              <div key={log.id} className="leading-tight flex items-start gap-2">
+          {logs.length === 0 ? <div className="text-slate-600 italic">No execution logs. Trigger any algorithm to view real-time runtime traces.</div> : logs.map(log => <div key={log.id} className="leading-tight flex items-start gap-2">
                 <span className="text-slate-600 text-[10px] shrink-0">
                   {new Date(log.timestamp).toLocaleTimeString()}
                 </span>
-                <span
-                  className={
-                    log.type === 'error'
-                      ? 'text-red-400'
-                      : log.type === 'warning'
-                      ? 'text-amber-400'
-                      : log.type === 'success'
-                      ? 'text-emerald-400'
-                      : log.type === 'highlight'
-                      ? 'text-cyan-300'
-                      : 'text-slate-300'
-                  }
-                >
+                <span className={log.type === 'error' ? 'text-red-400' : log.type === 'warning' ? 'text-amber-400' : log.type === 'success' ? 'text-emerald-400' : log.type === 'highlight' ? 'text-cyan-300' : 'text-slate-300'}>
                   {log.message}
                 </span>
-              </div>
-            ))
-          )}
+              </div>)}
         </div>
       </div>
-    </div>
-  );
+    </div>;
 };
-
 export default AlgorithmStatusPanel;

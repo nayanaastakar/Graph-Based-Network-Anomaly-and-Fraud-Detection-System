@@ -1,97 +1,75 @@
-import {
-  GraphData,
-  NodeData,
-  EdgeData,
-  RawTransaction,
-  SCC,
-  BFSResult,
-  BFSStep,
-  DFSResult,
-  DFSStep,
-  HeapItem,
-  AnomalyPattern,
-  LogEntry
-} from '../types/algorithms';
-
 /**
  * Explicit Risk Classification Thresholds
  * Documented and enforced across the entire system.
  */
 export const RISK_THRESHOLDS = {
-  HIGH_SCORE: 25.0,     // Accounts with Risk Score >= 25.0 are classified as HIGH RISK
-  MEDIUM_SCORE: 12.0,   // Accounts with 12.0 <= Risk Score < 25.0 are MEDIUM RISK
-  HIGH_TX_AMOUNT: 15000,// Single transfer >= $15,000 is high-value monitoring
-  HIGH_OUT_DEGREE: 3,   // Out-degree >= 3 indicates a disbursement hub (Star pattern)
-  HIGH_IN_DEGREE: 3     // In-degree >= 3 indicates a concentration funnel
-} as const;
+  HIGH_SCORE: 25.0,
+  // Accounts with Risk Score >= 25.0 are classified as HIGH RISK
+  MEDIUM_SCORE: 12.0,
+  // Accounts with 12.0 <= Risk Score < 25.0 are MEDIUM RISK
+  HIGH_TX_AMOUNT: 15000,
+  // Single transfer >= $15,000 is high-value monitoring
+  HIGH_OUT_DEGREE: 3,
+  // Out-degree >= 3 indicates a disbursement hub (Star pattern)
+  HIGH_IN_DEGREE: 3 // In-degree >= 3 indicates a concentration funnel
+};
 
 /**
  * Binary Max-Heap Data Structure
  * Strictly maintains max-heap property: parent >= children.
  */
 export class MaxHeap {
-  private heap: HeapItem[] = [];
-
-  constructor(items?: HeapItem[]) {
+  heap = [];
+  constructor(items) {
     if (items && items.length > 0) {
       this.buildHeap(items);
     }
   }
-
-  public getArray(): HeapItem[] {
+  getArray() {
     return [...this.heap];
   }
-
-  public size(): number {
+  size() {
     return this.heap.length;
   }
-
-  public peek(): HeapItem | null {
+  peek() {
     return this.heap.length > 0 ? this.heap[0] : null;
   }
-
-  public insert(item: HeapItem): void {
+  insert(item) {
     this.heap.push(item);
     this.siftUp(this.heap.length - 1);
   }
-
-  public extractMax(): HeapItem | null {
+  extractMax() {
     if (this.heap.length === 0) return null;
-    if (this.heap.length === 1) return this.heap.pop()!;
-
+    if (this.heap.length === 1) return this.heap.pop();
     const max = this.heap[0];
-    this.heap[0] = this.heap.pop()!;
+    this.heap[0] = this.heap.pop();
     this.siftDown(0);
     return max;
   }
-
-  public buildHeap(items: HeapItem[]): void {
+  buildHeap(items) {
     this.heap = [...items];
     const n = this.heap.length;
     for (let i = Math.floor(n / 2) - 1; i >= 0; i--) {
       this.siftDown(i);
     }
   }
-
-  public getTopK(k: number): HeapItem[] {
+  getTopK(k) {
     const copy = new MaxHeap(this.heap);
-    const result: HeapItem[] = [];
+    const result = [];
     for (let i = 0; i < k && copy.size() > 0; i++) {
       const item = copy.extractMax();
       if (item) result.push(item);
     }
     return result;
   }
-
-  private compare(a: HeapItem, b: HeapItem): number {
+  compare(a, b) {
     if (a.score !== b.score) {
       return a.score - b.score; // higher score has priority
     }
     // Tie-break alphabetically on ID for deterministic ordering
     return b.id.localeCompare(a.id);
   }
-
-  private siftUp(index: number): void {
+  siftUp(index) {
     let current = index;
     while (current > 0) {
       const parent = Math.floor((current - 1) / 2);
@@ -103,23 +81,19 @@ export class MaxHeap {
       }
     }
   }
-
-  private siftDown(index: number): void {
+  siftDown(index) {
     let current = index;
     const n = this.heap.length;
-
     while (current < n) {
       const left = 2 * current + 1;
       const right = 2 * current + 2;
       let largest = current;
-
       if (left < n && this.compare(this.heap[left], this.heap[largest]) > 0) {
         largest = left;
       }
       if (right < n && this.compare(this.heap[right], this.heap[largest]) > 0) {
         largest = right;
       }
-
       if (largest !== current) {
         [this.heap[current], this.heap[largest]] = [this.heap[largest], this.heap[current]];
         current = largest;
@@ -135,18 +109,18 @@ export class MaxHeap {
  * e.g., for nodes {A2, A3, A4} with edges A2->A3, A3->A4, A4->A2
  * returns { sequence: "A2 → A3 → A4 → A2", path: ["A2", "A3", "A4", "A2"] }
  */
-export const reconstructDirectedCycle = (
-  nodes: string[],
-  internalEdges: Array<{ source: string; target: string; amount: number }>
-): { sequence: string; path: string[] } => {
+export const reconstructDirectedCycle = (nodes, internalEdges) => {
   if (nodes.length < 2 || internalEdges.length === 0) {
-    return { sequence: nodes.join(', '), path: [...nodes] };
+    return {
+      sequence: nodes.join(', '),
+      path: [...nodes]
+    };
   }
 
   // Build adjacency map of internal edges
-  const adj = new Map<string, string[]>();
-  nodes.forEach((n) => adj.set(n, []));
-  internalEdges.forEach((e) => {
+  const adj = new Map();
+  nodes.forEach(n => adj.set(n, []));
+  internalEdges.forEach(e => {
     const list = adj.get(e.source) || [];
     list.push(e.target);
     adj.set(e.source, list);
@@ -162,21 +136,19 @@ export const reconstructDirectedCycle = (
   const startNode = sortedNodes[0];
 
   // Follow directed edges to reconstruct the cycle
-  const path: string[] = [startNode];
-  const visitedInWalk = new Set<string>();
+  const path = [startNode];
+  const visitedInWalk = new Set();
   let curr = startNode;
-
   while (path.length <= nodes.length + 1) {
     visitedInWalk.add(curr);
     const neighbors = adj.get(curr) || [];
     // Prioritize neighbor that closes the cycle back to startNode if all nodes visited
-    let nextNode: string | undefined;
+    let nextNode;
     if (path.length >= nodes.length && neighbors.includes(startNode)) {
       nextNode = startNode;
     } else {
-      nextNode = neighbors.find((nbr) => !visitedInWalk.has(nbr)) || neighbors[0];
+      nextNode = neighbors.find(nbr => !visitedInWalk.has(nbr)) || neighbors[0];
     }
-
     if (!nextNode) break;
     path.push(nextNode);
     if (nextNode === startNode && path.length > 2) {
@@ -205,30 +177,24 @@ export const reconstructDirectedCycle = (
  * Synchronous 2-Pass Kosaraju SCC size evaluator for exact clusterSize metric.
  * Time Complexity: O(V + E)
  */
-export const computeSCCSizesSync = (
-  nodeIds: string[],
-  edges: Array<{ source: string; target: string }>
-): Map<string, number> => {
-  const adj = new Map<string, string[]>();
-  const revAdj = new Map<string, string[]>();
-
-  nodeIds.forEach((id) => {
+export const computeSCCSizesSync = (nodeIds, edges) => {
+  const adj = new Map();
+  const revAdj = new Map();
+  nodeIds.forEach(id => {
     adj.set(id, []);
     revAdj.set(id, []);
   });
-
-  edges.forEach((e) => {
+  edges.forEach(e => {
     if (adj.has(e.source) && adj.has(e.target)) {
-      adj.get(e.source)!.push(e.target);
-      revAdj.get(e.target)!.push(e.source);
+      adj.get(e.source).push(e.target);
+      revAdj.get(e.target).push(e.source);
     }
   });
 
   // Pass 1: Forward DFS to record finish stack
-  const visitedPass1 = new Set<string>();
-  const finishStack: string[] = [];
-
-  const dfsPass1 = (u: string) => {
+  const visitedPass1 = new Set();
+  const finishStack = [];
+  const dfsPass1 = u => {
     visitedPass1.add(u);
     for (const v of adj.get(u) || []) {
       if (!visitedPass1.has(v)) {
@@ -237,18 +203,16 @@ export const computeSCCSizesSync = (
     }
     finishStack.push(u);
   };
-
-  nodeIds.forEach((id) => {
+  nodeIds.forEach(id => {
     if (!visitedPass1.has(id)) {
       dfsPass1(id);
     }
   });
 
   // Pass 2: Reverse DFS on transposed graph
-  const visitedPass2 = new Set<string>();
-  const sizeMap = new Map<string, number>();
-
-  const dfsPass2 = (u: string, comp: string[]) => {
+  const visitedPass2 = new Set();
+  const sizeMap = new Map();
+  const dfsPass2 = (u, comp) => {
     visitedPass2.add(u);
     comp.push(u);
     for (const v of revAdj.get(u) || []) {
@@ -257,17 +221,15 @@ export const computeSCCSizesSync = (
       }
     }
   };
-
   while (finishStack.length > 0) {
-    const root = finishStack.pop()!;
+    const root = finishStack.pop();
     if (!visitedPass2.has(root)) {
-      const comp: string[] = [];
+      const comp = [];
       dfsPass2(root, comp);
       const size = comp.length;
-      comp.forEach((node) => sizeMap.set(node, size));
+      comp.forEach(node => sizeMap.set(node, size));
     }
   }
-
   return sizeMap;
 };
 
@@ -275,41 +237,35 @@ export const computeSCCSizesSync = (
  * Creates validated GraphData from raw transaction edges.
  * Applies the documented Risk Score Formula and classification thresholds.
  */
-export const buildGraphFromTransactions = (transactions: RawTransaction[]): GraphData => {
-  const nodeSet = new Set<string>();
-  const outDegreeMap = new Map<string, number>();
-  const inDegreeMap = new Map<string, number>();
-  const outAmountMap = new Map<string, number>();
-  const inAmountMap = new Map<string, number>();
-
-  transactions.forEach((tx) => {
+export const buildGraphFromTransactions = transactions => {
+  const nodeSet = new Set();
+  const outDegreeMap = new Map();
+  const inDegreeMap = new Map();
+  const outAmountMap = new Map();
+  const inAmountMap = new Map();
+  transactions.forEach(tx => {
     const s = tx.source.trim();
     const t = tx.target.trim();
     if (!s || !t) return;
-
     nodeSet.add(s);
     nodeSet.add(t);
-
     outDegreeMap.set(s, (outDegreeMap.get(s) || 0) + 1);
     inDegreeMap.set(t, (inDegreeMap.get(t) || 0) + 1);
     outAmountMap.set(s, (outAmountMap.get(s) || 0) + tx.amount);
     inAmountMap.set(t, (inAmountMap.get(t) || 0) + tx.amount);
   });
-
   const sortedNodeIds = Array.from(nodeSet).sort((a, b) => {
     const numA = parseInt(a.replace(/\D/g, ''), 10);
     const numB = parseInt(b.replace(/\D/g, ''), 10);
     if (!isNaN(numA) && !isNaN(numB)) return numA - numB;
     return a.localeCompare(b);
   });
-
-  const validEdges = transactions
-    .filter((tx) => tx.source.trim() && tx.target.trim())
-    .map((tx) => ({ source: tx.source.trim(), target: tx.target.trim() }));
-
+  const validEdges = transactions.filter(tx => tx.source.trim() && tx.target.trim()).map(tx => ({
+    source: tx.source.trim(),
+    target: tx.target.trim()
+  }));
   const sccSizes = computeSCCSizesSync(sortedNodeIds, validEdges);
-
-  const nodes: NodeData[] = sortedNodeIds.map((id) => {
+  const nodes = sortedNodeIds.map(id => {
     const outDegree = outDegreeMap.get(id) || 0;
     const inDegree = inDegreeMap.get(id) || 0;
     const outAmount = outAmountMap.get(id) || 0;
@@ -322,14 +278,12 @@ export const buildGraphFromTransactions = (transactions: RawTransaction[]): Grap
 
     // Formula: (OutDegree * 2) + (ClusterSize * 3) + (OutAmount / 1000)
     const score = Math.round((outDegree * 2 + clusterSize * 3 + outAmount / 1000) * 100) / 100;
-
-    let risk: 'normal' | 'medium' | 'high' = 'normal';
+    let risk = 'normal';
     if (score >= RISK_THRESHOLDS.HIGH_SCORE) {
       risk = 'high';
     } else if (score >= RISK_THRESHOLDS.MEDIUM_SCORE) {
       risk = 'medium';
     }
-
     return {
       id,
       label: `Account ${id}`,
@@ -343,18 +297,17 @@ export const buildGraphFromTransactions = (transactions: RawTransaction[]): Grap
       totalAmount
     };
   });
-
-  const edges: EdgeData[] = transactions
-    .filter((tx) => tx.source.trim() && tx.target.trim())
-    .map((tx, idx) => ({
-      id: `e${idx + 1}`,
-      source: tx.source.trim(),
-      target: tx.target.trim(),
-      amount: tx.amount,
-      label: `₹${tx.amount.toLocaleString()}`
-    }));
-
-  return { nodes, edges };
+  const edges = transactions.filter(tx => tx.source.trim() && tx.target.trim()).map((tx, idx) => ({
+    id: `e${idx + 1}`,
+    source: tx.source.trim(),
+    target: tx.target.trim(),
+    amount: tx.amount,
+    label: `₹${tx.amount.toLocaleString()}`
+  }));
+  return {
+    nodes,
+    edges
+  };
 };
 
 /**
@@ -365,63 +318,110 @@ export const buildGraphFromTransactions = (transactions: RawTransaction[]): Grap
  * - 13 singleton SCCs
  * - Exactly 5 High-Risk accounts (Score >= 25.0): A1, A2, A3, A4, A7
  */
-export const DEFAULT_TRANSACTIONS: RawTransaction[] = [
-  { source: 'A2', target: 'A3', amount: 15000 },
-  { source: 'A3', target: 'A4', amount: 12000 },
-  { source: 'A4', target: 'A2', amount: 18000 },
-  { source: 'A2', target: 'A5', amount: 8000 },
-  { source: 'A3', target: 'A1', amount: 10000 },
-  { source: 'A4', target: 'A7', amount: 7000 },
-  { source: 'A1', target: 'A6', amount: 8000 },
-  { source: 'A1', target: 'A8', amount: 5000 },
-  { source: 'A5', target: 'A9', amount: 5000 },
-  { source: 'A7', target: 'A10', amount: 11000 },
-  { source: 'A7', target: 'A11', amount: 7000 },
-  { source: 'A8', target: 'A12', amount: 9000 },
-  { source: 'A10', target: 'A13', amount: 8000 },
-  { source: 'A13', target: 'A14', amount: 6000 },
-  { source: 'A1', target: 'A10', amount: 3000 },
-  { source: 'A5', target: 'A13', amount: 4000 },
-  { source: 'D', target: 'E', amount: 2500 }
-];
+export const DEFAULT_TRANSACTIONS = [{
+  source: 'A2',
+  target: 'A3',
+  amount: 15000
+}, {
+  source: 'A3',
+  target: 'A4',
+  amount: 12000
+}, {
+  source: 'A4',
+  target: 'A2',
+  amount: 18000
+}, {
+  source: 'A2',
+  target: 'A5',
+  amount: 8000
+}, {
+  source: 'A3',
+  target: 'A1',
+  amount: 10000
+}, {
+  source: 'A4',
+  target: 'A7',
+  amount: 7000
+}, {
+  source: 'A1',
+  target: 'A6',
+  amount: 8000
+}, {
+  source: 'A1',
+  target: 'A8',
+  amount: 5000
+}, {
+  source: 'A5',
+  target: 'A9',
+  amount: 5000
+}, {
+  source: 'A7',
+  target: 'A10',
+  amount: 11000
+}, {
+  source: 'A7',
+  target: 'A11',
+  amount: 7000
+}, {
+  source: 'A8',
+  target: 'A12',
+  amount: 9000
+}, {
+  source: 'A10',
+  target: 'A13',
+  amount: 8000
+}, {
+  source: 'A13',
+  target: 'A14',
+  amount: 6000
+}, {
+  source: 'A1',
+  target: 'A10',
+  amount: 3000
+}, {
+  source: 'A5',
+  target: 'A13',
+  amount: 4000
+}, {
+  source: 'D',
+  target: 'E',
+  amount: 2500
+}];
 
 /**
  * Core Graph Algorithms Engine
  */
 export class GraphAlgorithms {
-  private data: GraphData;
-  private adjacencyList: Map<string, Array<{ target: string; amount: number }>>;
-  private reverseAdjacencyList: Map<string, Array<{ source: string; amount: number }>>;
-
-  constructor(data: GraphData) {
+  constructor(data) {
     this.data = data;
     this.adjacencyList = new Map();
     this.reverseAdjacencyList = new Map();
     this.buildAdjacencyLists();
   }
-
-  private buildAdjacencyLists(): void {
-    this.data.nodes.forEach((node) => {
+  buildAdjacencyLists() {
+    this.data.nodes.forEach(node => {
       this.adjacencyList.set(node.id, []);
       this.reverseAdjacencyList.set(node.id, []);
     });
-
-    this.data.edges.forEach((edge) => {
+    this.data.edges.forEach(edge => {
       const fwd = this.adjacencyList.get(edge.source) || [];
-      fwd.push({ target: edge.target, amount: edge.amount });
+      fwd.push({
+        target: edge.target,
+        amount: edge.amount
+      });
       this.adjacencyList.set(edge.source, fwd);
-
       const rev = this.reverseAdjacencyList.get(edge.target) || [];
-      rev.push({ source: edge.source, amount: edge.amount });
+      rev.push({
+        source: edge.source,
+        amount: edge.amount
+      });
       this.reverseAdjacencyList.set(edge.target, rev);
     });
   }
-
-  public getAdjacencyList(): Map<string, Array<{ target: string; amount: number }>> {
+  getAdjacencyList() {
     return new Map(this.adjacencyList);
   }
-
-  public getReverseAdjacencyList(): Map<string, Array<{ source: string; amount: number }>> {
+  getReverseAdjacencyList() {
     return new Map(this.reverseAdjacencyList);
   }
 
@@ -430,26 +430,24 @@ export class GraphAlgorithms {
    * Score = (OutDegree * 2) + (ClusterSize * 3) + (OutAmount / 1000)
    * Where ClusterSize is the size of the node's Strongly Connected Component (SCC).
    */
-  public calculateRiskScore(nodeId: string, clusterSize?: number): number {
-    const node = this.data.nodes.find((n) => n.id === nodeId);
+  calculateRiskScore(nodeId, clusterSize) {
+    const node = this.data.nodes.find(n => n.id === nodeId);
     if (!node) return 0;
-    const effectiveClusterSize = clusterSize !== undefined ? clusterSize : (node.clusterSize || 1);
+    const effectiveClusterSize = clusterSize !== undefined ? clusterSize : node.clusterSize || 1;
     const score = node.outDegree * 2 + effectiveClusterSize * 3 + node.outAmount / 1000;
     return Math.round(score * 100) / 100;
   }
-
-  public calculateAllRiskScores(clusterMap?: Map<string, number>): Map<string, number> {
-    const scores = new Map<string, number>();
-    this.data.nodes.forEach((node) => {
+  calculateAllRiskScores(clusterMap) {
+    const scores = new Map();
+    this.data.nodes.forEach(node => {
       const clusterSize = clusterMap?.get(node.id) || node.clusterSize || 1;
       scores.set(node.id, this.calculateRiskScore(node.id, clusterSize));
     });
     return scores;
   }
-
-  public buildMaxHeap(riskScores: Map<string, number>): MaxHeap {
-    const items: HeapItem[] = [];
-    this.data.nodes.forEach((node) => {
+  buildMaxHeap(riskScores) {
+    const items = [];
+    this.data.nodes.forEach(node => {
       const score = riskScores.get(node.id) || 0;
       items.push({
         id: node.id,
@@ -465,22 +463,16 @@ export class GraphAlgorithms {
    * Kosaraju's 2-Pass Algorithm for Strongly Connected Components (SCC)
    * Complexity: Time O(V + E), Space O(V + E)
    */
-  public async kosarajuSCC(
-    onLog?: (log: LogEntry) => void,
-    onStackUpdate?: (stack: string[]) => void,
-    onHighlight?: (nodes: string[]) => void
-  ): Promise<SCC[]> {
-    const visited = new Set<string>();
-    const finishStack: string[] = [];
-    const sccs: SCC[] = [];
-
+  async kosarajuSCC(onLog, onStackUpdate, onHighlight) {
+    const visited = new Set();
+    const finishStack = [];
+    const sccs = [];
     onLog?.({
       id: `scc-start-${Date.now()}`,
       timestamp: new Date(),
       type: 'step',
       message: "Initiating Kosaraju's Algorithm for Strongly Connected Components (SCC)."
     });
-
     onLog?.({
       id: `scc-p1-${Date.now()}`,
       timestamp: new Date(),
@@ -494,7 +486,6 @@ export class GraphAlgorithms {
         await this.dfsFillFinishStack(node.id, visited, finishStack, onLog, onStackUpdate, onHighlight);
       }
     }
-
     onLog?.({
       id: `scc-p1-done-${Date.now()}`,
       timestamp: new Date(),
@@ -509,38 +500,35 @@ export class GraphAlgorithms {
       type: 'step',
       message: 'Pass 2: Transposing graph (G^T) and popping stack to isolate strongly connected components.'
     });
-
-    const visitedPass2 = new Set<string>();
+    const visitedPass2 = new Set();
     const colors = ['#EF4444', '#F59E0B', '#10B981', '#3B82F6', '#8B5CF6', '#EC4899', '#06B6D4'];
     let colorIndex = 0;
-
     while (finishStack.length > 0) {
-      const root = finishStack.pop()!;
+      const root = finishStack.pop();
       onStackUpdate?.([...finishStack]);
-
       if (!visitedPass2.has(root)) {
-        const component: string[] = [];
+        const component = [];
         await this.dfsTransposed(root, visitedPass2, component, onLog, onHighlight);
 
         // Identify internal directed edges strictly within component
-        const cycleEdges = this.data.edges
-          .filter((e) => component.includes(e.source) && component.includes(e.target))
-          .map((e) => ({ source: e.source, target: e.target, amount: e.amount }));
-
+        const cycleEdges = this.data.edges.filter(e => component.includes(e.source) && component.includes(e.target)).map(e => ({
+          source: e.source,
+          target: e.target,
+          amount: e.amount
+        }));
         const totalAmount = cycleEdges.reduce((sum, e) => sum + e.amount, 0);
 
         // Ring Risk Score Formula: (Cycle Amount / 1000) + (Nodes * 5)
         // Mathematically justified: Monetary exposure per thousand + multi-hop layering complexity penalty
         const riskScore = component.length >= 2 ? Math.round((totalAmount / 1000 + component.length * 5) * 100) / 100 : 0;
-        const formulaExplanation =
-          component.length >= 2
-            ? `(₹${totalAmount.toLocaleString()} / 1000) + (${component.length} accounts × 5) = ${riskScore.toFixed(1)} pts`
-            : 'Singleton SCC (acyclic node)';
+        const formulaExplanation = component.length >= 2 ? `(₹${totalAmount.toLocaleString()} / 1000) + (${component.length} accounts × 5) = ${riskScore.toFixed(1)} pts` : 'Singleton SCC (acyclic node)';
 
         // Reconstruct directed cycle sequence (e.g. A2 → A3 → A4 → A2)
-        const { sequence, path } = reconstructDirectedCycle(component, cycleEdges);
-
-        const sccObj: SCC = {
+        const {
+          sequence,
+          path
+        } = reconstructDirectedCycle(component, cycleEdges);
+        const sccObj = {
           id: `scc-${colorIndex + 1}`,
           nodes: component,
           totalAmount,
@@ -551,9 +539,7 @@ export class GraphAlgorithms {
           directedSequence: sequence,
           directedPath: path
         };
-
         sccs.push(sccObj);
-
         if (component.length >= 2) {
           onLog?.({
             id: `scc-found-${colorIndex}`,
@@ -565,51 +551,31 @@ export class GraphAlgorithms {
         colorIndex++;
       }
     }
-
-    const multiNodeSccs = sccs.filter((s) => s.nodes.length >= 2);
+    const multiNodeSccs = sccs.filter(s => s.nodes.length >= 2);
     onLog?.({
       id: `scc-summary-${Date.now()}`,
       timestamp: new Date(),
       type: 'success',
       message: `Kosaraju SCC Complete. Found ${sccs.length} total SCC components (${multiNodeSccs.length} multi-node cyclic rings, ${sccs.length - multiNodeSccs.length} singletons).`
     });
-
     return sccs;
   }
-
-  private async dfsFillFinishStack(
-    nodeId: string,
-    visited: Set<string>,
-    stack: string[],
-    onLog?: (log: LogEntry) => void,
-    onStackUpdate?: (stack: string[]) => void,
-    onHighlight?: (nodes: string[]) => void
-  ): Promise<void> {
+  async dfsFillFinishStack(nodeId, visited, stack, onLog, onStackUpdate, onHighlight) {
     visited.add(nodeId);
     onHighlight?.([nodeId]);
-
     const neighbors = this.adjacencyList.get(nodeId) || [];
     for (const edge of neighbors) {
       if (!visited.has(edge.target)) {
         await this.dfsFillFinishStack(edge.target, visited, stack, onLog, onStackUpdate, onHighlight);
       }
     }
-
     stack.push(nodeId);
     onStackUpdate?.([...stack]);
   }
-
-  private async dfsTransposed(
-    nodeId: string,
-    visited: Set<string>,
-    component: string[],
-    onLog?: (log: LogEntry) => void,
-    onHighlight?: (nodes: string[]) => void
-  ): Promise<void> {
+  async dfsTransposed(nodeId, visited, component, onLog, onHighlight) {
     visited.add(nodeId);
     component.push(nodeId);
     onHighlight?.([...component]);
-
     const revNeighbors = this.reverseAdjacencyList.get(nodeId) || [];
     for (const edge of revNeighbors) {
       if (!visited.has(edge.source)) {
@@ -623,13 +589,12 @@ export class GraphAlgorithms {
    * Generates step-by-step history with queue and level tracking.
    * Complexity: Time O(V + E), Space O(V)
    */
-  public generateBFSSteps(startNode: string): BFSResult {
-    const visited = new Set<string>();
-    const queue: string[] = [startNode];
-    const traversalOrder: string[] = [];
-    const levels = new Map<string, number>();
-    const steps: BFSStep[] = [];
-
+  generateBFSSteps(startNode) {
+    const visited = new Set();
+    const queue = [startNode];
+    const traversalOrder = [];
+    const levels = new Map();
+    const steps = [];
     levels.set(startNode, 0);
     visited.add(startNode);
 
@@ -642,14 +607,11 @@ export class GraphAlgorithms {
       description: `Initialized BFS with source vertex ${startNode} at Level 0.`,
       level: 0
     });
-
     let stepIndex = 1;
-
     while (queue.length > 0) {
-      const current = queue.shift()!;
+      const current = queue.shift();
       traversalOrder.push(current);
       const currentLevel = levels.get(current) || 0;
-
       steps.push({
         step: stepIndex++,
         currentNode: current,
@@ -658,18 +620,19 @@ export class GraphAlgorithms {
         description: `Dequeued ${current} from Queue. Visiting vertex at Level ${currentLevel}.`,
         level: currentLevel
       });
-
       const neighbors = this.adjacencyList.get(current) || [];
       for (const nbr of neighbors) {
         if (!visited.has(nbr.target)) {
           visited.add(nbr.target);
           levels.set(nbr.target, currentLevel + 1);
           queue.push(nbr.target);
-
           steps.push({
             step: stepIndex++,
             currentNode: current,
-            currentEdge: { source: current, target: nbr.target },
+            currentEdge: {
+              source: current,
+              target: nbr.target
+            },
             queue: [...queue],
             visited: [...traversalOrder],
             description: `Discovered unvisited neighbor ${nbr.target} via edge (${current} → ${nbr.target}). Enqueued at Level ${currentLevel + 1}.`,
@@ -688,7 +651,6 @@ export class GraphAlgorithms {
       description: `BFS completed. Traversed ${traversalOrder.length} reachable vertices. Queue is now empty.`,
       level: Math.max(0, ...Array.from(levels.values()))
     });
-
     return {
       startNode,
       traversalOrder,
@@ -702,12 +664,11 @@ export class GraphAlgorithms {
    * Depth-First Search (DFS) Traversal with Explicit Stack State
    * Complexity: Time O(V + E), Space O(V)
    */
-  public generateDFSSteps(startNode: string): DFSResult {
-    const visited = new Set<string>();
-    const stack: string[] = [startNode];
-    const traversalOrder: string[] = [];
-    const steps: DFSStep[] = [];
-
+  generateDFSSteps(startNode) {
+    const visited = new Set();
+    const stack = [startNode];
+    const traversalOrder = [];
+    const steps = [];
     steps.push({
       step: 0,
       currentNode: startNode,
@@ -716,16 +677,12 @@ export class GraphAlgorithms {
       action: 'start',
       description: `Started DFS traversal from starting vertex ${startNode}. Stack initialized with [${startNode}].`
     });
-
     let stepIndex = 1;
-
     while (stack.length > 0) {
-      const current = stack.pop()!;
-
+      const current = stack.pop();
       if (!visited.has(current)) {
         visited.add(current);
         traversalOrder.push(current);
-
         steps.push({
           step: stepIndex++,
           currentNode: current,
@@ -734,7 +691,6 @@ export class GraphAlgorithms {
           action: 'visit',
           description: `Popped ${current} from Stack. Marked as visited (${traversalOrder.length}/${this.data.nodes.length}).`
         });
-
         const neighbors = this.adjacencyList.get(current) || [];
         // Push in reverse to maintain left-to-right processing order
         for (let i = neighbors.length - 1; i >= 0; i--) {
@@ -744,7 +700,10 @@ export class GraphAlgorithms {
             steps.push({
               step: stepIndex++,
               currentNode: current,
-              currentEdge: { source: current, target: nbr.target },
+              currentEdge: {
+                source: current,
+                target: nbr.target
+              },
               stack: [...stack],
               visited: [...traversalOrder],
               action: 'push',
@@ -754,7 +713,6 @@ export class GraphAlgorithms {
         }
       }
     }
-
     steps.push({
       step: stepIndex,
       currentNode: null,
@@ -763,7 +721,6 @@ export class GraphAlgorithms {
       action: 'end',
       description: `DFS finished. Visited ${traversalOrder.length} reachable vertices. Stack is empty.`
     });
-
     return {
       startNode,
       traversalOrder,
@@ -775,8 +732,8 @@ export class GraphAlgorithms {
   /**
    * Fraud Ring & Suspicious Cycle Detection
    */
-  public detectFraudRings(sccs: SCC[]): SCC[] {
-    return sccs.filter((scc) => scc.nodes.length >= 2);
+  detectFraudRings(sccs) {
+    return sccs.filter(scc => scc.nodes.length >= 2);
   }
 
   /**
@@ -784,12 +741,12 @@ export class GraphAlgorithms {
    * Evaluates network indicators: hubs, disbursement stars, high single transfers.
    * Distinct from SCC-based fraud rings to prevent double counting.
    */
-  public detectAnomalies(): AnomalyPattern[] {
-    const patterns: AnomalyPattern[] = [];
+  detectAnomalies() {
+    const patterns = [];
     let patternId = 1;
 
     // 1. High Fan-out Disbursement Hubs (Star pattern: out-degree >= 3)
-    this.data.nodes.forEach((node) => {
+    this.data.nodes.forEach(node => {
       if (node.outDegree >= RISK_THRESHOLDS.HIGH_OUT_DEGREE) {
         patterns.push({
           id: `anomaly-${patternId++}`,
@@ -804,7 +761,7 @@ export class GraphAlgorithms {
     });
 
     // 2. High Fan-in Concentration Hubs (Aggregators: in-degree >= 3)
-    this.data.nodes.forEach((node) => {
+    this.data.nodes.forEach(node => {
       if (node.inDegree >= RISK_THRESHOLDS.HIGH_IN_DEGREE) {
         patterns.push({
           id: `anomaly-${patternId++}`,
@@ -819,8 +776,8 @@ export class GraphAlgorithms {
     });
 
     // 3. High-Value Single Transfers (>= ₹15,000)
-    const highValueEdges = this.data.edges.filter((e) => e.amount >= RISK_THRESHOLDS.HIGH_TX_AMOUNT);
-    highValueEdges.forEach((edge) => {
+    const highValueEdges = this.data.edges.filter(e => e.amount >= RISK_THRESHOLDS.HIGH_TX_AMOUNT);
+    highValueEdges.forEach(edge => {
       patterns.push({
         id: `anomaly-${patternId++}`,
         type: 'High-Value Flow',
@@ -832,7 +789,6 @@ export class GraphAlgorithms {
         riskSignal: 'Exceeds High-Value Transaction Threshold (₹15,000)'
       });
     });
-
     return patterns;
   }
 }
