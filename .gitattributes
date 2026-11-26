@@ -1,6 +1,11 @@
-* linguist-detectable=true
+*.ts linguist-detectable=false
+*.tsx linguist-detectable=false
+*.js linguist-language=JavaScript
+*.jsx linguist-language=JavaScript
+*.css linguist-language=CSS
+*.html linguist-language=HTML
 build/** linguist-vendored
 dist_test/** linguist-vendored
 public/** linguist-vendored
-*.json linguist-detectable=false
-*.md linguist-documentation
+package.json linguist-detectable=false
+package-lock.json linguist-detectable=false
